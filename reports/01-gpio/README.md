@@ -43,29 +43,29 @@ User Label을 `LED`로 붙이면 `main.h` 매크로 자동 생성
 
 **HAL**
 ```c
-HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);  // Toggle PC6 via HAL
-HAL_Delay(500);                               // Wait 500 ms
+HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);  // PC6 반전
+HAL_Delay(500);                               // 500 ms 대기
 ```
 
 **레지스터**
 ```c
-GPIOC->ODR ^= (1U << 6);  // Toggle bit 6 of GPIOC output data register
-HAL_Delay(500);           // Wait 500 ms
+GPIOC->ODR ^= (1U << 6);  // GPIOC ODR bit 6 반전
+HAL_Delay(500);           // 500 ms 대기
 ```
 
 전체 코드: [firmware/01-gpio](../../firmware/01-gpio/)
 
-### HAL 함수 내부
+### HAL 정의
 `HAL_GPIO_TogglePin()`은 내부에서 두 레지스터를 사용한다.
 ```c
 uint32_t odr = GPIOx->ODR;                                     // Read current output state
 GPIOx->BSRR = ((odr & GPIO_Pin) << 16U) | (~odr & GPIO_Pin);  // Reset if high, set if low
 ```
 
-| 레지스터 | 오프셋 | 역할 | 출처 |
-|---|---|---|---|
-| ODR | 0x14 | 각 핀의 현재 출력값 (1 = High) | [RM0440 9.4.6](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
-| BSRR | 0x18 | 하위 16비트 = Set, 상위 16비트 = Reset | [RM0440 9.4.7](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
+| 레지스터 | 역할 | 출처 |
+|---|---|---|
+| ODR | 각 핀의 현재 출력값 (1 = High) | [Reference Manual 9.4.6](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
+| BSRR | 하위 16비트 = Set, 상위 16비트 = Reset | [Reference Manual 9.4.7](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
 
 **두 방식의 차이**
 레지스터 버전의 `ODR ^=`는 포트 전체를 읽기 → 반전 → 쓰기 하는 세 단계라,
@@ -80,8 +80,8 @@ HAL은 마지막 쓰기를 BSRR로 해서, 대상 핀의 비트만 바뀌고 다
 
 | 항목 | 계산값 | 측정값 |
 |---|---|---|
-| High 시간 | 500 ms |  |
-| 주기 | 1 s (토글 500 ms × 2) |  |
+| Delay | 500 ms |  |
+| 주기 | 500 ms × 2 = 1 s |  |
 
 ## 6. 배운 점
 - HAL 함수 한 줄은 결국 ODR·BSRR 레지스터 접근으로 바뀐다.

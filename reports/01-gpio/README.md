@@ -33,15 +33,13 @@ HAL 함수가 결국 어떤 레지스터를 어떻게 제어하는지 확인한�
 | PC6 | `GPIO_Output`, User Label: `LED` |
 | PC6 출력 모드 | Push-pull, No pull-up/down (기본값) |
 
-User Label을 `LED`로 붙이면 `main.h`에 아래 매크로가 자동 생성된다.
+User Label을 `LED`로 붙이면 `main.h` 매크로 자동 생성
 ```c
 #define LED_Pin        GPIO_PIN_6
 #define LED_GPIO_Port  GPIOC
 ```
 
 ## 4. 코드
-`MX_GPIO_Init()` 이후 `while(1)` 안에서 실행된다.
-GPIOC 클럭 활성화와 PC6 출력 설정이 먼저 끝나야 레지스터 쓰기가 동작한다.
 
 **HAL**
 ```c

@@ -29,9 +29,8 @@ HAL 함수가 결국 어떤 레지스터를 어떻게 제어하는지 확인한�
 | 항목 | 설정 |
 |---|---|
 | MCU | STM32G431CBU6 |
-| SYS | Debug: `Serial Wire` |
 | PC6 | `GPIO_Output`, User Label: `LED` |
-| PC6 출력 모드 | Push-pull, No pull-up/down (기본값) |
+| Debug | Serial Wire |
 
 User Label을 `LED`로 붙이면 `main.h` 매크로 자동 생성
 ```c

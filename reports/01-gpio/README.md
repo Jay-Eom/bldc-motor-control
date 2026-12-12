@@ -32,7 +32,7 @@ HAL 함수가 결국 어떤 레지스터를 어떻게 제어하는지 확인한�
 | PC6 | `GPIO_Output`, User Label: `LED` |
 | Debug | Serial Wire |
 
-User Label을 `LED`로 붙이면 `main.h` 매크로 자동 생성
+User Label: `LED` → `main.h` 매크로 자동 생성
 ```c
 #define LED_Pin        GPIO_PIN_6
 #define LED_GPIO_Port  GPIOC
@@ -52,7 +52,7 @@ GPIOC->ODR ^= (1U << 6);  // GPIOC ODR bit 6 반전
 HAL_Delay(500);           // 500 ms 대기
 ```
 
-전체 코드: [firmware/01-gpio](../../firmware/01-gpio/)
+전체: [firmware/01-gpio](../../firmware/01-gpio/)
 
 ### HAL 정의
 `HAL_GPIO_TogglePin()`은 내부에서 두 레지스터를 사용한다.

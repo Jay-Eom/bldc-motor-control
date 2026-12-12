@@ -1,95 +1,120 @@
-# 01. GPIO: HAL vs 레지스터로 LED 제어
+# 02. TIM8 PWM: 타이머로 LED 제어
 
 ## 1. 목표
-User LED(D4)를 0.5초 간격으로 반전한다.
+TIM8의 PWM으로 User LED(D4)를 제어한다.
 
-같은 동작을 각각 HAL과 레지스터 레벨로 프로그래밍해서,
-HAL 함수가 결국 어떤 레지스터를 어떻게 제어하는지 확인한다.
+`while` 루프를 비워 둔 상태에서도 LED가 동작하는지 확인해서,
+CPU 대신 타이머 하드웨어가 핀을 직접 제어한다는 것을 확인한다.
+
+- 실험 A: 1 Hz, 듀티 50% → 눈에 보이는 깜빡임
+- 실험 B: 1 kHz, 듀티 10/50/90% → 밝기 변화
 
 ## 2. 관련 회로
 
 **연결**
 - PC6 (MCU 29번 핀) → R28 (510Ω) → D4 (Red LED) → GND
+- 01번과 같은 회로. PC6의 주인만 GPIO(ODR)에서 TIM8_CH1로 바뀐다.
 
-**동작** (Push-pull, Active-high)
-- ODR bit 6 = 1 → P-MOS ON → PC6 = 3.3V → **LED ON**
-- ODR bit 6 = 0 → N-MOS ON → PC6 = 0V → **LED OFF**
+**동작** (PWM mode 1, Polarity High)
+- CNT < CCR1 → CH1 = High → PC6 = 3.3V → **LED ON**
+- CNT ≥ CCR1 → CH1 = Low → PC6 = 0V → **LED OFF**
 
 **검증**
-- LED 전류 = (3.3V − Vf 약 1.8V) ÷ 510Ω ≈ 3 mA
-  - 핀 절대 최대 정격 (20 mA)보다 충분히 낮다.
+- LED가 Active-high라서 Polarity = High (켜짐 = 3.3V)
+- LED 전류는 01번과 같다 (약 3 mA, 핀 절대 최대 정격 20 mA 이하)
 
 **출처**
 - 연결: [Schematic Diagram Sheet 4](https://www.st.com/resource/en/schematic_pack/mb1419-g431cbu6-c01_schematic.pdf#page=4)
-- Push-pull: [Reference Manual Figure 25](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=346)
-- Vf 약 1.8V: D4 품번이 회로도에 없어서, 일반적인 빨간색 LED의 순방향 전압으로 가정
-- 핀 절대 최대 정격: [MCU Datasheet Table 15](https://www.st.com/resource/en/datasheet/stm32g431cb.pdf#page=70)
+- PC6 = TIM8_CH1 (AF4): [MCU Datasheet Table 13](https://www.st.com/resource/en/datasheet/stm32g431cb.pdf#page=64)
+- PWM mode 동작: [Reference Manual 29.3.13](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=1178)
 
 ## 3. CubeMX 설정
 | 항목 | 설정 |
 |---|---|
 | MCU | STM32G431CBU6 |
 | SYS | Debug: `Serial Wire` |
-| PC6 | `GPIO_Output`, User Label: `LED` |
-| PC6 출력 모드 | Push-pull, No pull-up/down (기본값) |
+| PC6 | `TIM8_CH1` |
+| TIM8 Clock Source | `Internal Clock` |
+| TIM8 Channel1 | `PWM Generation CH1` |
+| Prescaler | 15999 (실험 B: 15) |
+| Counter Period | 999 |
+| Pulse | 500 (실험 B: 100 / 500 / 900) |
+| PWM Mode / Polarity | PWM mode 1 / High (기본값) |
+| Clock | HSI 16 MHz, APB2 Timer clock 16 MHz |
 
-User Label을 `LED`로 붙이면 `main.h`에 아래 매크로가 자동 생성된다.
-```c
-#define LED_Pin        GPIO_PIN_6
-#define LED_GPIO_Port  GPIOC
+**계산식**
+```
+PWM 주파수 = 타이머 클럭 ÷ ((Prescaler + 1) × (Counter Period + 1))
+듀티       = Pulse ÷ (Counter Period + 1)
 ```
 
 ## 4. 코드
-`MX_GPIO_Init()` 이후 `while(1)` 안에서 실행된다.
-GPIOC 클럭 활성화와 PC6 출력 설정이 먼저 끝나야 레지스터 쓰기가 동작한다.
 
-**HAL**
+**직접 작성** (`USER CODE BEGIN 2`)
 ```c
-HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);  // Toggle PC6 via HAL
-HAL_Delay(500);                               // Wait 500 ms
+HAL_TIM_PWM_Start(&htim8, TIM_CHANNEL_1);  // Start TIM8 CH1 PWM output
+```
+`while (1)` 안은 비워 둔다.
+
+**CubeMX 생성 코드 구조** (`MX_TIM8_Init()`)
+
+| 단계 | 내용 | 설정값 |
+|---|---|---|
+| ① 타이머 본체 | `htim8.Init` → `HAL_TIM_PWM_Init()` | Prescaler, Period |
+| ② 채널1 | `sConfigOC` → `HAL_TIM_PWM_ConfigChannel()` | Pulse, Polarity |
+| ③ 핀 연결 | `HAL_TIM_MspPostInit()` | PC6 = `GPIO_MODE_AF_PP`, `GPIO_AF4_TIM8` |
+
+`MX_TIM8_Init()`은 설정만 하고, 출발은 `HAL_TIM_PWM_Start()`가 한다.
+
+전체 코드: [firmware/02-tim8-pwm](../../firmware/02-tim8-pwm/)
+
+### HAL 구현
+`HAL_TIM_PWM_Start()`는 내부에서 세 개의 비트를 켠다. (상태 확인 부분 생략)
+```c
+TIM_CCxChannelCmd(htim->Instance, Channel, TIM_CCx_ENABLE);  // CC1E = 1
+if (IS_TIM_BREAK_INSTANCE(htim->Instance))
+{
+  __HAL_TIM_MOE_ENABLE(htim);                                // MOE = 1
+}
+__HAL_TIM_ENABLE(htim);                                      // CEN = 1
 ```
 
-**레지스터**
-```c
-GPIOC->ODR ^= (1U << 6);  // Toggle bit 6 of GPIOC output data register
-HAL_Delay(500);           // Wait 500 ms
-```
-
-전체 코드: [firmware/01-gpio](../../firmware/01-gpio/)
-
-### HAL 함수 내부
-`HAL_GPIO_TogglePin()`은 내부에서 두 레지스터를 사용한다.
-```c
-uint32_t odr = GPIOx->ODR;                                     // Read current output state
-GPIOx->BSRR = ((odr & GPIO_Pin) << 16U) | (~odr & GPIO_Pin);  // Reset if high, set if low
-```
-
-| 레지스터 | 오프셋 | 역할 | 출처 |
+| 레지스터 | 비트 | 역할 | 출처 |
 |---|---|---|---|
-| ODR | 0x14 | 각 핀의 현재 출력값 (1 = High) | [RM0440 9.4.6](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
-| BSRR | 0x18 | 하위 16비트 = Set, 상위 16비트 = Reset | [RM0440 9.4.7](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
+| CCER | CC1E | 채널1 출력 허용 | [Reference Manual 29.6.11](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=1258) |
+| BDTR | MOE | 전체 출력 허용 (고급 타이머 전용) | [Reference Manual 29.6.20](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=1267) |
+| CR1 | CEN | 카운터 시작 | [Reference Manual 29.6.1](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=1235) |
 
-**두 방식의 차이**
-레지스터 버전의 `ODR ^=`는 포트 전체를 읽기 → 반전 → 쓰기 하는 세 단계라,
-그 사이에 인터럽트가 같은 포트의 다른 핀을 바꾸면 그 변경이 덮어써질 수 있다.
-HAL은 마지막 쓰기를 BSRR로 해서, 대상 핀의 비트만 바뀌고 다른 핀은 건드리지 않는다.
-→ 모터 제어처럼 인터럽트가 많은 펌웨어에서는 BSRR 방식이 안전하다.
+**01번과의 차이**
+| | 01번 (GPIO) | 02번 (TIM8) |
+|---|---|---|
+| PC6 제어 | CPU가 ODR을 반복해서 씀 | TIM8이 하드웨어로 직접 출력 |
+| `while` 루프 | 토글 + `HAL_Delay` | 비어 있음 |
+| CPU | 대기하느라 묶여 있음 | 출발 명령 후 자유 |
+
+→ 모터 제어에서는 PWM을 타이머 하드웨어에 맡기고, CPU는 제어 계산에 집중한다.
 
 ## 5. 측정
 <!-- 로직 분석기로 PC6 파형 캡처 후 추가 -->
 
-![PC6 파형](images/pc6-waveform.png)
+![PC6 PWM 파형](images/pc6-pwm-waveform.png)
 
-| 항목 | 계산값 | 측정값 |
-|---|---|---|
-| High 시간 | 500 ms |  |
-| 주기 | 1 s (토글 500 ms × 2) |  |
+**실험 A** (Prescaler 15999, Period 999)
+| Pulse | 계산 주기 | 계산 듀티 | 측정값 | 관찰 |
+|---|---|---|---|---|
+| 500 | 1 s | 50% |  | 0.5 s 켜짐 / 0.5 s 꺼짐 |
+| 100 | 1 s | 10% |  | 켜진 시간이 짧아짐 확인 |
+
+**실험 B** (Prescaler 15, Period 999)
+| Pulse | 계산 주파수 | 계산 듀티 | 측정값 | 관찰 |
+|---|---|---|---|---|
+| 100 | 1 kHz | 10% |  |  |
+| 500 | 1 kHz | 50% |  |  |
+| 900 | 1 kHz | 90% |  |  |
 
 ## 6. 배운 점
-- HAL 함수 한 줄은 결국 ODR·BSRR 레지스터 접근으로 바뀐다.
-- 레지스터는 클럭과 핀 설정이 끝난 뒤에만 동작한다. 초기화 순서가 중요하다.
-- 🐞 Debug에서는 계속 깜빡이지만, ▶ Run 후에는 몇 번 깜빡이다 멈추고
-  USB 재연결 시에는 아예 동작하지 않는 문제를 겪었다.
-  이 보드에서 PB8은 BOOT0 겸용 핀이면서 홀/엔코더 입력(Z+/H3)에 연결되어 있어,
-  전원 투입 시 BOOT0이 High로 읽혀 부트로더로 진입한 것으로 추정한다. (검증 보류)
-  → [troubleshooting/boot0-pb8-conflict](../../troubleshooting/boot0-pb8-conflict.md)
+- 타이머는 클럭을 세는 장치이고, Prescaler(세는 속도), Period(주기), Pulse(듀티) 세 값으로 PWM이 정해진다.
+- 핀의 주인은 바꿀 수 있다. `GPIO_Output`은 CPU, 대체 기능(AF)은 타이머 같은 주변장치가 핀을 제어한다.
+- CubeMX 생성 코드는 설정만 하고, 출발 명령(`HAL_TIM_PWM_Start`)은 직접 작성해야 한다.
+- 깜빡임이 충분히 빠르면 눈에는 평균 밝기로 보인다. 모터의 평균 전압 제어와 같은 원리다.
+- STM32CubeIDE 2.0부터 CubeMX가 분리되어, CubeMX에서 코드 생성 후 CubeIDE로 Import 하는 방식으로 바뀌었다.

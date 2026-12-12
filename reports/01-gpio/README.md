@@ -16,13 +16,13 @@ HAL 함수가 결국 어떤 레지스터를 어떻게 제어하는지 확인한�
 - ODR bit 6 = 0 → N-MOS ON → PC6 = 0V → **LED OFF**
 
 **검증**
-- LED 전류 = (3.3V − Vf 약 1.8V) ÷ 510Ω ≈ 3 mA
+- LED 전류 = (3.3V − 약 1.8V) ÷ 510Ω ≈ 3 mA
   - 핀 절대 최대 정격 (20 mA)보다 충분히 낮다.
 
 **출처**
 - 연결: [Schematic Diagram Sheet 4](https://www.st.com/resource/en/schematic_pack/mb1419-g431cbu6-c01_schematic.pdf#page=4)
 - Push-pull: [Reference Manual Figure 25](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=346)
-- Vf 약 1.8V: D4 품번이 회로도에 없어서, 일반적인 빨간색 LED의 순방향 전압으로 가정
+- 약 1.8V: D4 품번이 회로도에 없어서, 일반적인 빨간색 LED의 순방향 전압으로 가정
 - 핀 절대 최대 정격: [MCU Datasheet Table 15](https://www.st.com/resource/en/datasheet/stm32g431cb.pdf#page=70)
 
 ## 3. CubeMX 설정
@@ -30,7 +30,7 @@ HAL 함수가 결국 어떤 레지스터를 어떻게 제어하는지 확인한�
 |---|---|
 | MCU | STM32G431CBU6 |
 | PC6 | `GPIO_Output`, User Label: `LED` |
-| Debug | Serial Wire |
+| Debug | `Serial Wire` |
 
 User Label: `LED` → `main.h` 매크로 자동 생성
 ```c
@@ -43,7 +43,7 @@ User Label: `LED` → `main.h` 매크로 자동 생성
 **HAL**
 ```c
 HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);  // PC6 반전
-HAL_Delay(500);                               // 500 ms 대기
+HAL_Delay(500);                              // 500 ms 대기
 ```
 
 **레지스터**
@@ -54,20 +54,23 @@ HAL_Delay(500);           // 500 ms 대기
 
 전체: [firmware/01-gpio](../../firmware/01-gpio/)
 
-### HAL 정의
-`HAL_GPIO_TogglePin()`은 내부에서 두 레지스터를 사용한다.
+### HAL_GPIO_TogglePin() 정의
 ```c
-uint32_t odr = GPIOx->ODR;                                     // Read current output state
-GPIOx->BSRR = ((odr & GPIO_Pin) << 16U) | (~odr & GPIO_Pin);  // Reset if high, set if low
+void HAL_GPIO_TogglePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin)
+{
+uint32_t odr = GPIOx->ODR;                                    
+GPIOx->BSRR = ((odr & GPIO_Pin) << 16U) | (~odr & GPIO_Pin);  // ODR bit = High → Reset, ODR bit = Low → Set
+}
 ```
 
 | 레지스터 | 역할 | 출처 |
 |---|---|---|
-| ODR | 각 핀의 현재 출력값 (1 = High) | [Reference Manual 9.4.6](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
-| BSRR | 하위 16비트 = Set, 상위 16비트 = Reset | [Reference Manual 9.4.7](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
+| ODR | 핀 출력 상태 저장 | [Reference Manual 9.4.6](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
+| BSRR | 하위 16 bit = Set, 상위 16 bit = Reset | [Reference Manual 9.4.7](https://www.st.com/resource/en/reference_manual/rm0440-stm32g4-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=357) |
 
 **두 방식의 차이**
-레지스터 버전의 `ODR ^=`는 포트 전체를 읽기 → 반전 → 쓰기 하는 세 단계라,
+
+레지스터 레벨의 `ODR ^=`는 포트 전체를 읽기 → 반전 → 쓰기 하는 세 단계라,
 그 사이에 인터럽트가 같은 포트의 다른 핀을 바꾸면 그 변경이 덮어써질 수 있다.
 HAL은 마지막 쓰기를 BSRR로 해서, 대상 핀의 비트만 바뀌고 다른 핀은 건드리지 않는다.
 → 모터 제어처럼 인터럽트가 많은 펌웨어에서는 BSRR 방식이 안전하다.

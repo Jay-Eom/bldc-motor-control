@@ -54,7 +54,7 @@ HAL_Delay(500);           // 500 ms 대기
 
 전체: [firmware/01-gpio](../../firmware/01-gpio/)
 
-### HAL_GPIO_TogglePin() 정의
+### HAL_GPIO_TogglePin() 함수의 정의
 ```c
 void HAL_GPIO_TogglePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin)
 {
@@ -71,8 +71,8 @@ GPIOx->BSRR = ((odr & GPIO_Pin) << 16U) | (~odr & GPIO_Pin);  // ODR bit = High 
 **두 방식의 차이**
 
 레지스터 레벨의 `ODR ^=`는 포트 전체를 읽기 → 반전 → 쓰기 하는 세 단계라,
-그 사이에 인터럽트가 같은 포트의 다른 핀을 바꾸면 그 변경이 덮어써질 수 있다.
-HAL은 마지막 쓰기를 BSRR로 해서, 대상 핀의 비트만 바뀌고 다른 핀은 건드리지 않는다.
+그 사이에 인터럽트가 같은 포트의 다른 핀을 바꾸면 그 변경이 덮어 씌워져서 사라질 수 있다.
+HAL은 마지막 쓰기를 BSRR로 변경 대상 핀의 비트만 바뀌고 다른 핀은 건드리지 않는다.
 → 모터 제어처럼 인터럽트가 많은 펌웨어에서는 BSRR 방식이 안전하다.
 
 ## 5. 측정

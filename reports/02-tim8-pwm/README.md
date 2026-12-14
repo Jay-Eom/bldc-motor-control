@@ -40,12 +40,11 @@ CPU 대신 타이머가 직접 핀을 제어한다는 것을 확인한다.
 | TIM8 | Counter Period: 999 |
 | TIM8 | Pulse: 500 (실험 A), 100 / 500 / 900 (실험 B) |
 | TIM8 | Mode: `PWM mode 1` / Polarity: `High` |
-| TIM8Clock | HSI 16 MHz, APB2 Timer clock 16 MHz |
 
 **계산식**
 ```
 PWM 주파수 = 타이머 클럭 ÷ ((Prescaler + 1) × (Counter Period + 1))
-듀티       = Pulse ÷ (Counter Period + 1)
+듀티 사이클 = Pulse ÷ (Counter Period + 1)
 ```
 
 ## 4. 코드

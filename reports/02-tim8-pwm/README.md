@@ -4,7 +4,7 @@
 TIM8의 PWM으로 User LED (D4)를 제어한다.
 
 `while` 루프를 비워 둔 상태에서 LED가 동작하는지 확인해서,
-CPU 대신 타이머가 핀을 직접 제어한다는 것을 확인한다.
+CPU 대신 타이머가 직접 핀을 제어한다는 것을 확인한다.
 
 - 실험 A: 1 Hz, 듀티 50% → 눈에 보이는 깜빡임
 - 실험 B: 1 kHz, 듀티 10/50/90% → 밝기 변화
@@ -13,7 +13,7 @@ CPU 대신 타이머가 핀을 직접 제어한다는 것을 확인한다.
 
 **연결**
 - PC6 (MCU 29번 핀) → R28 (510Ω) → D4 (Red LED) → GND
-- 01번과 같은 회로. PC6의 주인만 GPIO(ODR)에서 TIM8_CH1로 바뀐다.
+- 01-gpio 실험과 같은 회로. PC6의 주인만 GPIO(ODR)에서 TIM8_CH1로 바뀐다.
 
 **동작** (PWM mode 1, Polarity High)
 - CNT < CCR1 → CH1 = High → PC6 = 3.3V → **LED ON**

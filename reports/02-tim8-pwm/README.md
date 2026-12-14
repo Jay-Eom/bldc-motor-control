@@ -34,13 +34,13 @@ CPU 대신 타이머가 직접 핀을 제어한다는 것을 확인한다.
 | MCU | STM32G431CBU6 |
 | SYS | Debug: `Serial Wire` |
 | PC6 | `TIM8_CH1` |
-| TIM8 Clock Source | `Internal Clock` |
-| TIM8 Channel1 | `PWM Generation CH1` |
-| Prescaler | 15999 (실험 B: 15) |
-| Counter Period | 999 |
-| Pulse | 500 (실험 B: 100 / 500 / 900) |
-| PWM Mode / Polarity | PWM mode 1 / High (기본값) |
-| Clock | HSI 16 MHz, APB2 Timer clock 16 MHz |
+| TIM8 | Clock Source: `Internal Clock` (16 MHz) |
+| TIM8 | Channel1: `PWM Generation CH1` |
+| TIM8 | Prescaler: 15999 (실험 A), 15 (실험 B) |
+| TIM8 | Counter Period: 999 |
+| TIM8 | Pulse: 500 (실험 A), 100 / 500 / 900 (실험 B) |
+| TIM8 | Mode: `PWM mode 1` / Polarity: `High` |
+| TIM8Clock | HSI 16 MHz, APB2 Timer clock 16 MHz |
 
 **계산식**
 ```
